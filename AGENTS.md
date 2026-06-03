@@ -1,10 +1,13 @@
-# DeepTutor — Agent-Native Architecture
+# TutorFlow — Multi-Agent Workflow Runtime
 
 ## Overview
 
-DeepTutor is an **agent-native** intelligent learning companion built around
-a two-layer plugin model (Tools + Capabilities) with three entry points:
-CLI, WebSocket API, and Python SDK.
+TutorFlow is a **multi-agent workflow runtime and observability platform**
+built on top of the upstream DeepTutor agent-native framework.
+
+The project keeps DeepTutor's two-layer plugin model (Tools + Capabilities)
+and three entry points (CLI, WebSocket API, Python SDK), then adds a generic
+`agent_workflow` capability for role-based task orchestration.
 
 ## Architecture
 
@@ -13,8 +16,8 @@ Entry Points:  CLI (Typer)  |  WebSocket /api/v1/ws  |  Python SDK
                     ↓                   ↓                   ↓
               ┌─────────────────────────────────────────────────┐
               │              ChatOrchestrator                    │
-              │   routes to ChatCapability (default)             │
-              │   or a selected deep Capability                  │
+              │   routes to agent_workflow, chat, or any         │
+              │   selected Capability                            │
               └──────────┬──────────────┬───────────────────────┘
                          │              │
               ┌──────────▼──┐  ┌────────▼──────────┐
@@ -43,17 +46,23 @@ Multi-step agent pipelines that take over the conversation:
 
 | Capability       | Stages                                         |
 | ---------------- | ---------------------------------------------- |
+| `agent_workflow` | intake → planning → execution → synthesis → handoff |
 | `chat`           | responding (default, tool-augmented)           |
 | `deep_solve`     | planning → reasoning → writing                 |
 | `deep_question`  | ideation → evaluation → generation → validation |
+| `deep_research`  | rephrasing → decomposing → researching → reporting |
 
-### Playground Plugins
+### Workflow Types
 
-Extended features in `deeptutor/plugins/`:
+`agent_workflow` supports generic task orchestration and specialized templates:
 
-| Plugin            | Type       | Description                          |
-| ----------------- | ---------- | ------------------------------------ |
-| `deep_research`   | playground | Multi-agent research + reporting     |
+| workflow_type      | Role chain                                      |
+| ------------------ | ----------------------------------------------- |
+| `general`          | planner → operator → critic → writer            |
+| `research`         | planner → researcher → analyst → writer         |
+| `code_review`      | triage → inspector → critic → writer            |
+| `data_analysis`    | planner → executor → analyst → writer           |
+| `project_planning` | requirements → architect → risk → PM            |
 
 ## CLI Usage
 
@@ -61,13 +70,13 @@ Extended features in `deeptutor/plugins/`:
 # Install CLI
 pip install -e ".[cli]"
 
-# Run any capability (agent-first entry point)
-deeptutor run chat "Explain Fourier transform"
-deeptutor run deep_solve "Solve x^2=4" -t rag --kb my-kb
-deeptutor run deep_question "Linear algebra" --config num_questions=5
+# Run the generic multi-agent workflow runtime
+deeptutor run workflow "Plan a backend migration from SQLite to Postgres"
+deeptutor run agent_workflow "Review this API design" --config workflow_type=code_review
+deeptutor run agentops "Analyze product metrics" -t code_execution --config workflow_type=data_analysis
 
 # Interactive REPL
-deeptutor chat
+deeptutor chat --capability workflow
 # (inside the REPL: /regenerate or /retry re-runs the last user message)
 
 # Knowledge bases
@@ -92,44 +101,30 @@ deeptutor serve --port 8001
 | `deeptutor/core/tool_protocol.py`   | BaseTool abstract class              |
 | `deeptutor/core/capability_protocol.py` | BaseCapability abstract class    |
 | `deeptutor/core/context.py`         | UnifiedContext dataclass             |
+| `deeptutor/capabilities/agent_workflow.py` | Generic workflow orchestration |
 | `deeptutor/runtime/registry/tool_registry.py` | Tool discovery & registration |
 | `deeptutor/runtime/registry/capability_registry.py` | Capability discovery & registration |
 | `deeptutor/runtime/mode.py`         | RunMode (CLI vs SERVER)              |
 | `deeptutor/capabilities/`           | Built-in capability wrappers         |
 | `deeptutor/tools/builtin/`          | Built-in tool wrappers               |
-| `deeptutor/plugins/`                | Playground plugins                   |
-| `deeptutor/plugins/loader.py`       | Plugin discovery from manifest.yaml  |
 | `deeptutor_cli/main.py`             | Typer CLI entry point                |
 | `deeptutor/api/routers/unified_ws.py` | Unified WebSocket endpoint         |
 
-## Plugin Development
+## Capability Development
 
-Create a directory under `deeptutor/plugins/<name>/` with:
+Add or modify a capability under `deeptutor/capabilities/`, then register it
+from `deeptutor/runtime/bootstrap/builtin_capabilities.py`.
 
-```
-manifest.yaml     # name, version, type, description, stages
-capability.py     # class extending BaseCapability
-```
-
-Minimal `manifest.yaml`:
-```yaml
-name: my_plugin
-version: 0.1.0
-type: playground
-description: "My custom plugin"
-stages: [step1, step2]
-```
-
-Minimal `capability.py`:
+Minimal capability:
 ```python
 from deeptutor.core.capability_protocol import BaseCapability, CapabilityManifest
 from deeptutor.core.context import UnifiedContext
 from deeptutor.core.stream_bus import StreamBus
 
-class MyPlugin(BaseCapability):
+class MyCapability(BaseCapability):
     manifest = CapabilityManifest(
-        name="my_plugin",
-        description="My custom plugin",
+        name="my_capability",
+        description="My custom workflow capability",
         stages=["step1", "step2"],
     )
 

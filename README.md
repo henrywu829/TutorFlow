@@ -4,7 +4,7 @@
 
 # TutorFlow
 
-一个基于 DeepTutor 开源框架二次开发的 Agent-Native AI 学习助手。
+一个基于 DeepTutor 开源框架二次开发的 Multi-Agent Workflow Runtime。
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -14,46 +14,53 @@
 
 </div>
 
-## 项目简介
+## 项目定位
 
-TutorFlow 是我基于 [HKUDS/DeepTutor](https://github.com/HKUDS/DeepTutor) 开源框架整理和二次开发的个人 AI 学习项目。核心运行时、工具/能力分层架构、CLI/API/SDK 入口都继承自 DeepTutor；这个仓库主要用于做个人化改造、学习场景验证和工程能力展示。
+TutorFlow 是一个面向复杂任务的多智能体工作流编排与可观测平台。它基于 [HKUDS/DeepTutor](https://github.com/HKUDS/DeepTutor) 的 agent-native 框架进行二次开发，保留了原项目成熟的 Tool / Capability 双层插件模型、统一上下文、CLI / WebSocket / Python SDK 多入口和流式事件协议，并在此基础上加入通用 `agent_workflow` 能力。
 
-它不是一个只会聊天的 AI 页面，而是把普通对话、RAG 知识库、深度解题、题目生成、研究报告、可视化和长期记忆放进同一个 Agent 运行时里。
+项目主线是把 DeepTutor 原有的 agent runtime 抽象成一个更通用的任务编排系统：用户输入一个复杂任务，系统将任务拆分为多个阶段，由不同角色 agent 协作执行，并通过统一事件流实时输出 planning、tool call、tool result、agent handoff、synthesis 和 final result。
 
-这个项目的核心目标是探索一个问题：如果 AI Tutor 不只是「回答问题」，而是能围绕学习任务主动调用工具、拆分步骤、记录上下文、沉淀资料，它应该长什么样？
+> Attribution: TutorFlow is derived from the upstream DeepTutor framework. The internal Python package and CLI command still use the `deeptutor` name to preserve compatibility with the original codebase.
 
-当前项目提供三种入口：
+## 核心能力
 
-- CLI：适合终端使用、脚本化调用和本地调试。
-- Web API / WebSocket：适合接入前端界面和实时流式输出。
-- Python SDK facade：适合把 TutorFlow 当成一个可编排的学习 Agent 运行时。
-
-> Attribution: TutorFlow is a personal project built on top of the upstream DeepTutor framework. The internal Python package and CLI command still use the `deeptutor` name to preserve compatibility with the original codebase.
-
-## 我在这个项目里关注的重点
-
-- Agent-Native 架构：用 `ChatOrchestrator` 统一调度不同能力，而不是把所有逻辑堆在一个聊天接口里。
-- 两层插件模型：轻量工具负责单点能力，Capability 负责多步骤学习流程。
-- 流式事件协议：通过 `StreamBus` 输出阶段、进度、内容、结果和错误，方便 CLI、WebSocket、前端共享同一套运行过程。
-- 本地知识库：支持文档索引、RAG 检索、上下文注入，让学习材料真正参与回答。
-- 多入口一致性：CLI、Web API、Python 调用都走同一个运行时，减少重复逻辑。
-- 个人学习工作台：把会话、笔记、问题本、记忆、可视化、写作辅助等能力收敛到一个项目里。
-
-## 功能概览
-
-| 模块 | 说明 |
+| 能力 | 说明 |
 | --- | --- |
-| Agentic Chat | 默认聊天能力，可以按需调用已启用工具。 |
-| Deep Solve | 面向复杂题目的多阶段解题流程：规划、推理、写作。 |
-| Deep Question | 根据主题或资料生成练习题，支持难度、题型和数量配置。 |
-| Deep Research | 面向开放主题的资料检索、分解研究和报告生成流程。 |
-| Knowledge / RAG | 上传学习材料，构建可检索知识库。 |
-| Visualize | 生成 SVG、Chart.js、Mermaid 或交互式 HTML 可视化。 |
-| Math Animator | 基于 Manim 生成数学动画或分镜图，需要可选依赖。 |
-| Co-Writer | Markdown 写作辅助，可结合知识库和会话上下文。 |
-| Book Engine | 将学习资料组织成结构化、可交互的内容页面。 |
-| TutorBot | 可持久运行的个人 TutorBot 管理能力。 |
-| Multi-User / Auth | 可选认证和多用户隔离，默认适合本地单用户使用。 |
+| Multi-Agent Workflow | 新增 `agent_workflow` capability，把复杂任务拆成多阶段、多角色 agent 协作流程。 |
+| Streaming Observability | 通过 `StreamBus` 输出 stage、progress、thinking、observation、tool_call、tool_result、sources、result 等结构化事件。 |
+| Role-Based Agents | 根据任务类型选择 planner、operator、critic、writer、researcher、analyst、risk、PM 等角色。 |
+| Tool-Assisted Execution | 工作流可接入 RAG、Web Search、Code Execution、Reason、Paper Search 等工具。 |
+| Capability Registry | 不同任务能力以 manifest 注册，可被 CLI、WebSocket 和 SDK 统一调用。 |
+| Runtime Reuse | CLI、Web API、Python SDK 共用同一个 `ChatOrchestrator` 和 session runtime。 |
+| Web Trace UI | 前端已有 TracePanels 和统一 WebSocket 消费逻辑，可展示 agent 执行过程。 |
+
+## `agent_workflow` 流程
+
+`agent_workflow` 是这个仓库相对上游框架最重要的通用化改造。它刻意不绑定教育场景，而是面向通用任务编排。
+
+```text
+intake -> planning -> execution -> synthesis -> handoff
+```
+
+每个阶段的职责：
+
+| Stage | 作用 |
+| --- | --- |
+| `intake` | 接收任务，归一化 workflow 配置，输出任务摘要。 |
+| `planning` | 根据任务类型生成 role-owned workflow steps。 |
+| `execution` | 执行每个 agent step，并按策略调用工具。 |
+| `synthesis` | 汇总 agent 输出、工具观察和风险点。 |
+| `handoff` | 生成最终结构化交付结果。 |
+
+支持的 workflow 类型：
+
+| workflow_type | 角色链路 |
+| --- | --- |
+| `general` | `planner_agent -> operator_agent -> critic_agent -> writer_agent` |
+| `research` | `planner_agent -> researcher_agent -> analyst_agent -> writer_agent` |
+| `code_review` | `triage_agent -> inspector_agent -> critic_agent -> writer_agent` |
+| `data_analysis` | `planner_agent -> executor_agent -> analyst_agent -> writer_agent` |
+| `project_planning` | `requirements_agent -> architect_agent -> risk_agent -> pm_agent` |
 
 ## 架构
 
@@ -66,67 +73,47 @@ CLI / WebSocket API / Python SDK
               v
        ChatOrchestrator
               |
-      +-------+--------+
-      |                |
-      v                v
-ToolRegistry     CapabilityRegistry
-      |                |
-      v                v
-rag, web_search,  chat, deep_solve,
-code_execution,   deep_question,
-reason, ...       deep_research, ...
+      +-------+----------------+
+      |                        |
+      v                        v
+ToolRegistry           CapabilityRegistry
+      |                        |
+      |                        +--> agent_workflow
+      |                        +--> chat / deep_research / deep_solve / ...
+      v
+rag / web_search / code_execution / reason / paper_search
               |
               v
-LLM / RAG / Session / Memory / Notebook / Storage services
+StreamBus -> StreamEvent -> CLI Renderer / WebSocket / Trace UI
 ```
 
-几个关键文件：
+关键设计点：
 
-| 路径 | 作用 |
-| --- | --- |
-| `deeptutor/runtime/orchestrator.py` | 统一调度入口，负责把一次用户请求路由到对应 Capability。 |
-| `deeptutor/core/stream.py` | 流式事件协议定义。 |
-| `deeptutor/core/stream_bus.py` | 异步事件分发。 |
-| `deeptutor/core/tool_protocol.py` | Tool 抽象协议。 |
-| `deeptutor/core/capability_protocol.py` | Capability 抽象协议。 |
-| `deeptutor/runtime/registry/tool_registry.py` | 内置工具发现、注册和执行。 |
-| `deeptutor/runtime/registry/capability_registry.py` | 内置能力发现、注册和 manifest 输出。 |
-| `deeptutor/app/facade.py` | 提供给 CLI、Web 和 SDK 的稳定应用层 facade。 |
-| `deeptutor_cli/main.py` | Typer CLI 入口。 |
-| `deeptutor/api/main.py` | FastAPI 应用入口。 |
-| `deeptutor/api/routers/unified_ws.py` | 统一 WebSocket 接口。 |
-| `web/` | Next.js 前端工作台。 |
+- `UnifiedContext` 统一承载用户输入、session、启用工具、知识库、附件、历史引用和 capability config。
+- `CapabilityManifest` 描述每个 capability 的名称、阶段、工具依赖、CLI alias 和请求 schema。
+- `StreamBus` 是可观测性的核心，负责将 agent 运行过程扇出为可消费的事件流。
+- `ToolRegistry` 负责工具发现、别名解析、OpenAI schema 构建和运行期调用。
+- `CapabilityRegistry` 负责加载内置能力和插件能力。
 
 ## 技术栈
 
 | 层 | 技术 |
 | --- | --- |
 | Backend | Python 3.11+, FastAPI, Pydantic, Typer, Rich |
-| Agent Runtime | ToolRegistry, CapabilityRegistry, ChatOrchestrator, StreamBus |
-| LLM / Provider | OpenAI-compatible providers, Anthropic, DeepSeek, Gemini, Ollama, LM Studio 等 |
-| RAG | LlamaIndex, embedding adapters, local knowledge base storage |
+| Runtime | ChatOrchestrator, StreamBus, ToolRegistry, CapabilityRegistry |
+| Agent Capabilities | `agent_workflow`, `chat`, `deep_research`, `deep_solve`, `deep_question`, `visualize` |
+| Tools | RAG, Web Search, Code Execution, Reason, Paper Search |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
-| Storage | 本地 SQLite / JSON，PocketBase 可选 |
-| Dev Tools | Ruff, Black, pytest, Playwright, Docker |
+| Storage | SQLite / JSON local storage, PocketBase optional |
+| Dev | Ruff, Black, pytest, Playwright, Docker |
 
 ## 快速开始
 
 ### 1. 克隆项目
 
 ```bash
-git clone https://github.com/<your-name>/TutorFlow.git
+git clone https://github.com/henrywu829/TutorFlow.git
 cd TutorFlow
-```
-
-如果你还没有上传到 GitHub，可以先在本地初始化：
-
-```bash
-git init
-git add .
-git commit -m "Initial TutorFlow personal project"
-git branch -M main
-git remote add origin git@github.com:<your-name>/TutorFlow.git
-git push -u origin main
 ```
 
 ### 2. 创建 Python 环境
@@ -162,7 +149,7 @@ LLM_API_KEY=sk-xxx
 LLM_HOST=https://api.openai.com/v1
 ```
 
-如果要使用知识库和 RAG，再配置 embedding：
+如果要使用 RAG，再配置 embedding：
 
 ```env
 EMBEDDING_BINDING=openai
@@ -173,13 +160,13 @@ EMBEDDING_HOST=https://api.openai.com/v1/embeddings
 
 ### 4. 安装依赖
 
-只使用 CLI：
+CLI / 本地运行：
 
 ```bash
 python -m pip install -e ".[cli]"
 ```
 
-运行 Web/API：
+Web API / 前端：
 
 ```bash
 python -m pip install -e ".[server]"
@@ -191,14 +178,6 @@ python -m pip install -e ".[server]"
 python -m pip install -e ".[dev]"
 ```
 
-可选扩展：
-
-```bash
-python -m pip install -e ".[tutorbot]"
-python -m pip install -e ".[matrix]"
-python -m pip install -e ".[math-animator]"
-```
-
 ### 5. 启动
 
 启动后端和前端：
@@ -207,10 +186,10 @@ python -m pip install -e ".[math-animator]"
 python scripts/start_web.py
 ```
 
-也可以通过 CLI 命令启动：
+或只启动 API：
 
 ```bash
-deeptutor start
+deeptutor serve --port 8001
 ```
 
 默认端口：
@@ -219,59 +198,52 @@ deeptutor start
 | --- | --- |
 | Frontend | `http://localhost:3782` |
 | Backend API | `http://localhost:8001` |
-| WebSocket | `ws://localhost:8001/api/v1/ws` |
-
-单独启动 API：
-
-```bash
-deeptutor serve --port 8001
-```
+| Unified WebSocket | `ws://localhost:8001/api/v1/ws` |
 
 ## CLI 示例
 
-运行普通聊天：
+运行通用多智能体工作流：
 
 ```bash
-deeptutor run chat "Explain Fourier transform in simple terms"
+deeptutor run workflow "Plan a backend migration from SQLite to Postgres"
 ```
 
-运行深度解题：
+指定 workflow 类型：
 
 ```bash
-deeptutor run deep_solve "Solve x^2 - 5x + 6 = 0"
+deeptutor run agent_workflow "Review this API design for regressions" \
+  --config workflow_type=code_review \
+  --config max_steps=4 \
+  --config output_format=detailed
 ```
 
-使用工具和知识库：
+打开工具辅助：
 
 ```bash
-deeptutor run deep_solve "Explain this theorem" -t rag --kb my-kb
+deeptutor run workflow "Research vector database tradeoffs for a RAG product" \
+  -t web_search \
+  -t paper_search \
+  --config workflow_type=research
 ```
 
-生成练习题：
+数据分析类任务：
 
 ```bash
-deeptutor run deep_question "Linear algebra" --config num_questions=5
+deeptutor run agentops "Analyze these product metrics and propose next actions" \
+  -t code_execution \
+  --config workflow_type=data_analysis
 ```
 
-进入交互式聊天：
-
-```bash
-deeptutor chat
-```
-
-管理知识库：
-
-```bash
-deeptutor kb list
-deeptutor kb create my-kb --doc textbook.pdf
-```
-
-查看插件、记忆和配置：
+查看可用能力：
 
 ```bash
 deeptutor plugin list
-deeptutor memory show
-deeptutor config show
+```
+
+启动交互式 REPL：
+
+```bash
+deeptutor chat --capability workflow
 ```
 
 ## Python SDK 示例
@@ -286,14 +258,19 @@ async def main() -> None:
     app = DeepTutorApp()
     session, turn = await app.start_turn(
         TurnRequest(
-            content="Explain gradient descent with a small example.",
-            capability="chat",
-            language="en",
+            content="Create a project plan for adding audit logs to a SaaS backend.",
+            capability="agent_workflow",
+            tools=["web_search"],
+            config={
+                "workflow_type": "project_planning",
+                "max_steps": 4,
+                "output_format": "detailed",
+            },
         )
     )
 
     async for event in app.stream_turn(turn["id"]):
-        print(event)
+        print(event["type"], event.get("stage"), event.get("content"))
 
 
 asyncio.run(main())
@@ -301,20 +278,15 @@ asyncio.run(main())
 
 ## API 入口
 
-常用服务入口：
-
 | Endpoint | 说明 |
 | --- | --- |
-| `GET /` | API 健康检查和欢迎信息。 |
-| `WS /api/v1/ws` | 统一 WebSocket 流式入口。 |
-| `WS /api/v1/chat` | Chat WebSocket 入口。 |
-| `WS /api/v1/solve` | Deep Solve WebSocket 入口。 |
-| `GET /api/v1/chat/sessions` | Chat 会话列表。 |
-| `GET /api/v1/solve/sessions` | Solve 会话列表。 |
-| `/api/v1/knowledge/*` | 知识库管理。 |
-| `/api/v1/sessions/*` | 会话管理。 |
-| `/api/v1/memory/*` | 记忆管理。 |
-| `/api/v1/tutorbot/*` | TutorBot 管理。 |
+| `GET /` | API 健康检查。 |
+| `WS /api/v1/ws` | 统一 WebSocket 流式入口，推荐用于消费 workflow trace。 |
+| `/api/v1/plugins/*` | 工具和 capability 执行入口。 |
+| `/api/v1/sessions/*` | 会话和 turn runtime 管理。 |
+| `/api/v1/system/runtime-topology` | Runtime topology 信息。 |
+| `/api/v1/knowledge/*` | RAG 知识库管理。 |
+| `/api/v1/settings/*` | Provider、模型和 UI 配置。 |
 
 具体路由可从 `deeptutor/api/main.py` 和 `deeptutor/api/routers/` 查看。
 
@@ -322,41 +294,31 @@ asyncio.run(main())
 
 ```text
 .
-├── deeptutor/                 # Python 后端与 Agent runtime
-│   ├── api/                   # FastAPI 路由和服务入口
-│   ├── app/                   # SDK / CLI / Web 共用 facade
-│   ├── capabilities/          # 多阶段 Agent 能力
-│   ├── core/                  # StreamEvent、Tool、Capability 协议
-│   ├── runtime/               # Orchestrator 和 Registry
-│   ├── services/              # LLM、RAG、Session、Memory、Notebook 等服务
+├── deeptutor/
+│   ├── app/                   # DeepTutorApp facade，供 CLI / Web / SDK 共用
+│   ├── api/                   # FastAPI 路由和 WebSocket 入口
+│   ├── capabilities/          # Capability 实现，包含 agent_workflow
+│   ├── core/                  # StreamEvent、StreamBus、Tool / Capability 协议
+│   ├── runtime/               # ChatOrchestrator 和 registry
+│   ├── services/              # Session、RAG、LLM、memory、settings 等服务
 │   └── tools/                 # 内置工具实现
 ├── deeptutor_cli/             # Typer CLI
-├── web/                       # Next.js 前端
-├── scripts/                   # 启动、更新、迁移和测试脚本
+├── web/                       # Next.js 前端与 trace UI
+├── tests/                     # Runtime、capability、API 和前端测试
+├── scripts/                   # 启动、迁移、测试辅助脚本
 ├── requirements/              # 分层依赖清单
-├── tests/                     # Python 测试
-├── pyproject.toml             # Python 包配置和 optional dependencies
-└── Dockerfile / docker-compose.yml
+└── pyproject.toml
 ```
 
-## 环境变量速查
+## 与 DeepTutor 的关系
 
-| 变量 | 必填 | 说明 |
-| --- | --- | --- |
-| `LLM_BINDING` | 是 | LLM Provider，例如 `openai`、`deepseek`、`ollama`、`lm_studio`。 |
-| `LLM_MODEL` | 是 | 使用的聊天模型。 |
-| `LLM_API_KEY` | 是 | Provider API key，本地模型可按 provider 配置留空或填占位值。 |
-| `LLM_HOST` | 是 | LLM API base URL。 |
-| `EMBEDDING_BINDING` | RAG 需要 | Embedding Provider。 |
-| `EMBEDDING_MODEL` | RAG 需要 | Embedding 模型。 |
-| `EMBEDDING_API_KEY` | RAG 需要 | Embedding API key。 |
-| `EMBEDDING_HOST` | RAG 需要 | Embedding endpoint 完整 URL。 |
-| `SEARCH_PROVIDER` | 否 | Web search provider，例如 `brave`、`tavily`、`serper`、`duckduckgo`。 |
-| `AUTH_ENABLED` | 否 | 是否启用登录认证，默认 `false`。 |
-| `BACKEND_PORT` | 否 | 后端端口，默认 `8001`。 |
-| `FRONTEND_PORT` | 否 | 前端端口，默认 `3782`。 |
+TutorFlow 不是从零开始重写的项目，而是站在 DeepTutor 的开源 agent-native 架构上做通用化改造：
 
-完整配置见 `.env.example`。
+- 保留 DeepTutor 的 Tool / Capability 双层插件模型。
+- 保留 CLI、WebSocket API、Python SDK 三种入口。
+- 保留 RAG、Web Search、Code Execution、Reason、Paper Search 等工具能力。
+- 保留上游教育场景能力作为可复用 capability，例如 `chat`、`deep_solve`、`deep_question`、`deep_research`。
+- 新增并突出 `agent_workflow`，把项目定位从学习平台扩展为通用多智能体任务编排运行时。
 
 ## 测试和质量检查
 
@@ -380,44 +342,17 @@ npm install
 npm run test:node
 ```
 
-前端构建：
-
-```bash
-cd web
-npm run build
-```
-
-## GitHub 上传前检查
-
-这个项目会产生不少本地数据，上传前建议确认：
-
-- 不提交 `.env`、API key、个人学习资料和运行数据。
-- 不提交 `.venv/`、`web/node_modules/`、`data/`、`multi-user/`。
-- 不提交大体积实验结果，例如 `result.json`。
-- 如果是公开仓库，请保留 `LICENSE`，并在 README 中清楚说明项目基于上游 DeepTutor。
-- 首次推送前可以运行 `git status --short` 检查暂存内容。
-
-推荐命令：
-
-```bash
-git status --short
-git add README.md .gitignore pyproject.toml
-git commit -m "Prepare personal project README"
-git push
-```
-
 ## Roadmap
 
-- 补充项目运行截图和核心流程 demo。
-- 整理个人二次开发记录，说明相比上游版本的改动点。
-- 增加 GitHub Actions，自动运行 Python 和前端测试。
-- 精简安装文档，提供更轻量的本地 demo profile。
-- 完善 Capability / Tool 插件开发模板。
-- 补充更多学习场景评测样例，例如数学题、论文阅读、课程笔记问答。
+- 将 workflow trace 在前端抽象为更明确的 AgentOps 时间线。
+- 支持 workflow DAG、条件分支、重试策略和人工确认节点。
+- 增加持久化 trace run，支持回放、筛选和对比。
+- 提供更多通用 workflow 模板，例如 PR review、incident review、research brief、migration plan。
+- 将 `agent_workflow` 的角色 agent 从模板化逻辑逐步替换为更真实的可配置 agent executor。
 
-## 致谢与许可
+## 许可与致谢
 
-TutorFlow 基于 DeepTutor 的开源架构和代码进行整理、学习与二次开发。公开发布时请保留原始许可证和必要的 attribution。
+TutorFlow 基于 DeepTutor 的开源架构和代码进行整理与二次开发。公开发布时请保留原始许可证和必要的 attribution。
 
 - License: [Apache-2.0](LICENSE)
 - Upstream framework: [HKUDS/DeepTutor](https://github.com/HKUDS/DeepTutor)
